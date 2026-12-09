@@ -28,4 +28,11 @@
         android:layout_height="wrap_content"
         android:text="Show App Icon" />
 
+    <Button
+        android:id="@+id/permissions_button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Request Runtime Permissions" />
+
 </LinearLayout>

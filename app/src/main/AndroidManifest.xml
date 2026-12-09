@@ -2,11 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        We intentionally request a normal permission (INTERNET) to prove this works
-        even when the app DOES request permissions (i.e., NOT relying on the
-        "zero permissions" exemption in LauncherAppsService.shouldShowSyntheticActivity).
+        Normal + runtime (dangerous) permissions to verify that hiding the launcher icon
+        via a default-disabled activity-alias still works even with granted dangerous permissions.
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="false"
