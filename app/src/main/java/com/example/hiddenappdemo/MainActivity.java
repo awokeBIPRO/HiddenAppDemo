@@ -3,9 +3,12 @@ package com.example.hiddenappdemo;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.widget.Button;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -21,6 +24,7 @@ public class MainActivity extends Activity {
     private TextView statusText;
     private Button toggleButton;
     private Button permissionsButton;
+    private Button overlayButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -30,6 +34,7 @@ public class MainActivity extends Activity {
         statusText = findViewById(R.id.status_text);
         toggleButton = findViewById(R.id.toggle_button);
         permissionsButton = findViewById(R.id.permissions_button);
+        overlayButton = findViewById(R.id.overlay_button);
 
         toggleButton.setOnClickListener(v -> {
             boolean currentlyVisible = isLauncherIconVisible();
@@ -44,7 +49,15 @@ public class MainActivity extends Activity {
             ).show();
         });
 
-        permissionsButton.setOnClickListener(v -> requestTestPermissions());
+        permissionsButton.setOnClickListener(v -> requestAllRuntimePermissions());
+
+        overlayButton.setOnClickListener(v -> {
+            Intent intent = new Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName())
+            );
+            startActivity(intent);
+        });
 
         updateUi();
     }
@@ -55,20 +68,43 @@ public class MainActivity extends Activity {
         updateUi();
     }
 
-    private void requestTestPermissions() {
-        List<String> toRequest = new ArrayList<>();
-        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)
-                != PackageManager.PERMISSION_GRANTED) {
-            toRequest.add(Manifest.permission.ACCESS_COARSE_LOCATION);
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED) {
-            toRequest.add(Manifest.permission.POST_NOTIFICATIONS);
-        }
+    private List<String> getApplicableRuntimePermissions() {
+        List<String> perms = new ArrayList<>();
+        perms.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        perms.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        perms.add(Manifest.permission.CAMERA);
+        perms.add(Manifest.permission.RECORD_AUDIO);
+        perms.add(Manifest.permission.READ_CONTACTS);
+        perms.add(Manifest.permission.READ_CALENDAR);
+        perms.add(Manifest.permission.READ_PHONE_STATE);
+        perms.add(Manifest.permission.BODY_SENSORS);
+        perms.add(Manifest.permission.ACTIVITY_RECOGNITION);
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            perms.add(Manifest.permission.BLUETOOTH_CONNECT);
+            perms.add(Manifest.permission.BLUETOOTH_SCAN);
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            perms.add(Manifest.permission.POST_NOTIFICATIONS);
+            perms.add(Manifest.permission.NEARBY_WIFI_DEVICES);
+            perms.add(Manifest.permission.READ_MEDIA_IMAGES);
+            perms.add(Manifest.permission.READ_MEDIA_VIDEO);
+            perms.add(Manifest.permission.READ_MEDIA_AUDIO);
+        } else {
+            perms.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+        }
+        return perms;
+    }
+
+    private void requestAllRuntimePermissions() {
+        List<String> toRequest = new ArrayList<>();
+        for (String perm : getApplicableRuntimePermissions()) {
+            if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                toRequest.add(perm);
+            }
+        }
         if (toRequest.isEmpty()) {
-            Toast.makeText(this, "All test permissions are already granted", Toast.LENGTH_SHORT)
+            Toast.makeText(this, "All runtime permissions are already granted", Toast.LENGTH_SHORT)
                     .show();
             return;
         }
@@ -104,10 +140,9 @@ public class MainActivity extends Activity {
         );
     }
 
-    private String permStatus(String permission) {
-        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-                ? "GRANTED"
-                : "DENIED";
+    private String shortName(String perm) {
+        int idx = perm.lastIndexOf('.');
+        return idx >= 0 ? perm.substring(idx + 1) : perm;
     }
 
     private void updateUi() {
@@ -118,19 +153,30 @@ public class MainActivity extends Activity {
                     .getSyntheticAppDetailsActivityEnabled(getPackageName());
         }
 
-        String notifStatus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                ? permStatus(Manifest.permission.POST_NOTIFICATIONS)
-                : "GRANTED (pre-API 33)";
-
+        List<String> runtimePerms = getApplicableRuntimePermissions();
+        int grantedCount = 0;
         String nl = System.lineSeparator();
+        StringBuilder permLines = new StringBuilder();
+        for (String perm : runtimePerms) {
+            boolean granted = checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
+            if (granted) grantedCount++;
+            permLines.append("- ")
+                    .append(shortName(perm))
+                    .append(": ")
+                    .append(granted ? "GRANTED" : "DENIED")
+                    .append(nl);
+        }
+
+        boolean overlayGranted = Settings.canDrawOverlays(this);
+
         statusText.setText(
                 "Android API: " + Build.VERSION.SDK_INT + nl
                         + "Launcher icon visible: " + (visible ? "YES" : "NO (Hidden)") + nl
-                        + "Synthetic App Details icon active: " + syntheticEnabled + nl + nl
-                        + "Permissions:" + nl
-                        + "- INTERNET: " + permStatus(Manifest.permission.INTERNET) + nl
-                        + "- COARSE_LOCATION: " + permStatus(Manifest.permission.ACCESS_COARSE_LOCATION) + nl
-                        + "- POST_NOTIFICATIONS: " + notifStatus + nl + nl
+                        + "Synthetic App Details icon active: " + syntheticEnabled + nl
+                        + "Draw over other apps: " + (overlayGranted ? "GRANTED" : "DENIED") + nl
+                        + "Runtime permissions granted: " + grantedCount + "/" + runtimePerms.size() + nl + nl
+                        + permLines
+                        + nl
                         + "How to reopen when hidden:" + nl
                         + "- Settings -> Apps -> HiddenApp Demo -> Additional settings in the app" + nl
                         + "- Deep link: hiddenappdemo://open" + nl
