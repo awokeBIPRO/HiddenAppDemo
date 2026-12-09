@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        We intentionally request a normal permission (INTERNET) to prove this works
+        even when the app DOES request permissions (i.e., NOT relying on the
+        "zero permissions" exemption in LauncherAppsService.shouldShowSyntheticActivity).
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+
+        <!--
+            MainActivity has NO CATEGORY_LAUNCHER filter of its own.
+            Instead, it is reachable via:
+              1. Settings -> Apps -> HiddenApp Demo -> "Additional settings in the app"
+                 (ACTION_APPLICATION_PREFERENCES)
+              2. Deep link: hiddenappdemo://open
+              3. Play Store / installer "Open" button (CATEGORY_INFO)
+              4. adb shell am start -n com.example.hiddenappdemo/.MainActivity
+        -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.INFO" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:host="open"
+                    android:scheme="hiddenappdemo" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            KEY MECHANISM FOR ANDROID 10+ (API 29+):
+            This launcher alias is android:enabled="false" by default in the manifest.
+            Because LauncherAppsService.hasDefaultEnableLauncherActivity() checks the
+            manifest's default enabled state, Android considers this app to have NO
+            default-enabled launcher activity.
+
+            Result:
+              - On install: NO icon and NO synthetic Settings icon in the App Drawer.
+              - At runtime: The user can toggle this alias ENABLED or DISABLED freely
+                without Android ever injecting a synthetic icon when disabled again.
+        -->
+        <activity-alias
+            android:name="com.example.hiddenappdemo.LauncherAlias"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="@string/app_name"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+    </application>
+</manifest>
